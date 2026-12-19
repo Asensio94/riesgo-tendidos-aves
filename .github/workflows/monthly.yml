@@ -18,6 +18,25 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  # GitHub turns off the cron of a public repository after 60 days without activity, and this workflow
+  # publishes through Pages without committing. With a monthly run, a commit older than two weeks would
+  # be past the limit by the next one, so an empty commit restarts the count.
+  keepalive:
+    if: github.event_name == 'schedule'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          age=$(( ( $(date +%s) - $(git log -1 --format=%ct) ) / 86400 ))
+          if [ "$age" -ge 14 ]; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git commit --allow-empty -m "Keepalive: no commit for $age days"
+            git push
+          fi
+
   compute:
     runs-on: ubuntu-latest
     timeout-minutes: 350
